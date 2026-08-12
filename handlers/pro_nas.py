@@ -10,7 +10,7 @@ async def information(message: Message):
     text = (
         "Адреса: м.Київ вул.Шевченка 12\n\n"
         "Номер телефону майстра: +380 (98) 376 88 28\n\n"
-        "Telegram: @Shevchenko_Olena \n\n"
+        "Telegram: @Shevchenko.Olena \n\n"
         "Instagram: @SuperSalon10 \n\n"
     )
 
