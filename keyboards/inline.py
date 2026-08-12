@@ -6,7 +6,8 @@ def main_keyboard():
     return ReplyKeyboardMarkup(
     keyboard = [
         [KeyboardButton(text="Записатись на прийом")],
-        [KeyboardButton(text="Мої записи / Скасувати")]
+        [KeyboardButton(text="Мої записи / Скасувати")],
+        [KeyboardButton(text= "Про нас")]
     ],
     resize_keyboard=True
 )
@@ -21,8 +22,9 @@ def cancel_booking_inline_keyboard():
 def servce_keyboard():
     return ReplyKeyboardMarkup(
         keyboard=[
-            [KeyboardButton(text= "Манікюр")],
+            [KeyboardButton(text= "Манікюр з покриттям")],
             [KeyboardButton(text= "Педикюр")],
+            [KeyboardButton(text= "Зняття")],
             [KeyboardButton(text= "Скасувати")]
         ], 
         resize_keyboard=True,
