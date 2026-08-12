@@ -1,0 +1,49 @@
+import asyncio
+import os
+
+from aiogram import Bot, Dispatcher
+from dotenv import load_dotenv 
+
+load_dotenv()
+
+from handlers.booking import booking_router
+from handlers.start import start_router
+from handlers.user_bookngs import user_booking_router
+from handlers.admin import admin_router
+from datebase import init_db
+from apscheduler.schedulers.asyncio import AsyncIOScheduler
+import zoneinfo 
+
+
+
+TOKEN = os.getenv("BOT_TOKEN")
+
+bot = Bot(token=TOKEN)
+dp = Dispatcher()
+
+scheduler = AsyncIOScheduler(timezone = "Europe/Kyiv")
+
+# Підключаємо роутери
+dp["scheduler"] = scheduler
+
+dp.include_router(start_router)
+dp.include_router(admin_router)
+dp.include_router(booking_router)
+dp.include_router(user_booking_router)
+
+
+
+async def main():
+    print("Бот запустився!")
+
+    scheduler.start()
+
+
+    await bot.delete_webhook(drop_pending_updates=True)
+    await init_db() 
+    await dp.start_polling(bot)
+
+
+
+if __name__ == "__main__":
+    asyncio.run(main())
