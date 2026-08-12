@@ -10,6 +10,7 @@ from handlers.booking import booking_router
 from handlers.start import start_router
 from handlers.user_bookngs import user_booking_router
 from handlers.admin import admin_router
+from handlers.pro_nas import pro_router
 from datebase import init_db
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 import zoneinfo 
@@ -26,6 +27,8 @@ scheduler = AsyncIOScheduler(timezone = "Europe/Kyiv")
 # Підключаємо роутери
 dp["scheduler"] = scheduler
 
+
+dp.include_router(pro_router)
 dp.include_router(start_router)
 dp.include_router(admin_router)
 dp.include_router(booking_router)
