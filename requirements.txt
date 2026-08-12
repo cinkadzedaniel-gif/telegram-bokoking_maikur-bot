@@ -4,3 +4,4 @@ apscheduler
 google-api-python-client
 aiogram-calendar
 python-dotenv
+aiohttp

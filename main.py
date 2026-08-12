@@ -13,7 +13,7 @@ from handlers.admin import admin_router
 from datebase import init_db
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 import zoneinfo 
-
+from aiohttp import web
 
 
 TOKEN = os.getenv("BOT_TOKEN")
@@ -33,6 +33,29 @@ dp.include_router(user_booking_router)
 
 
 
+
+# 1. Створюємо простий веб-сервер для "обману" Render
+async def handle(request):
+    return web.Response(text="Bot is live!")
+
+async def start_web_server():
+    app = web.Application()
+    app.router.add_get("/", handle)
+    runner = web.AppRunner(app)
+    await runner.setup()
+    
+    # Render передає номер порту через змінну оточення PORT (за замовчуванням 10000)
+    port = int(os.environ.get("PORT", 10000))
+    site = web.TCPSite(runner, "0.0.0.0", port)
+    await site.start()
+
+
+
+    # Запускаємо веб-сервер паралельно з ботом
+   
+
+
+
 async def main():
     print("Бот запустився!")
 
@@ -41,6 +64,8 @@ async def main():
 
     await bot.delete_webhook(drop_pending_updates=True)
     await init_db() 
+    await start_web_server()
+    print("Веб-сервер запущено для Render!")
     await dp.start_polling(bot)
 
 
