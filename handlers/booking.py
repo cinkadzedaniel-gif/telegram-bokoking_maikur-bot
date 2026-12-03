@@ -1,3 +1,4 @@
+
 from datetime import datetime, timedelta
 import os
 import zoneinfo
@@ -8,7 +9,7 @@ from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import CallbackQuery, Message
 from aiogram_calendar import SimpleCalendar, SimpleCalendarCallback
-from apscheduler.schedulers.asyncio import AsyncIOScheduler  
+from apscheduler.schedulers.asyncio import AsyncIOScheduler
 
 from datebase import add_booking
 from google_service import CALENDAR_ID, create_event, get_busy_hours
@@ -22,14 +23,19 @@ ADMIN_ID = os.getenv("ADMIN_ID")
 async def send_reminder(bot, user_id: int, service: str, date: str, time: str):
     try:
         text = (
-            "🔔 **НАГАДУВАННЯ ПРО ЗАПИС!**\n\n"
-            f"Завтра у вас запис на послугу: **{service}**\n"
-            f"📆 Дата: **{date}**\n"
-            f"⏰ Час: **{time}**\n\n"
-            "Чекаємо на вас! Якщо плани змінилися, будь ласка, скасуйте запис у меню."
+            "🔔 <b>НАГАДУВАННЯ ПРО ЗАПИС!</b>\n\n"
+            f"💅 Завтра у вас запис на послугу: <b>{service}</b>\n"
+            f"📅 Дата: <b>{date}</b>\n"
+            f"🕒 Час: <b>{time}</b>\n\n"
+            "💖 Чекаємо на вас!\n"
+            "Якщо плани змінилися, будь ласка, скасуйте запис у меню."
         )
 
-        await bot.send_message(chat_id=user_id, text=text, parse_mode="Markdown")
+        await bot.send_message(
+            chat_id=user_id,
+            text=text,
+            parse_mode="HTML"
+        )
 
     except Exception as e:
         print(f"Не вдалося надіслати нагадування користувачу {user_id}: {e}")
@@ -42,36 +48,54 @@ class Booking(StatesGroup):
     waiting_for_number = State()
 
 
-@booking_router.message(F.text.lower() == "скасувати", State("*"))
+@booking_router.message(F.text.in_(["❌ Скасувати", "Скасувати"]), State("*"))
 async def cancel(message: Message, state: FSMContext):
     current_state = await state.get_state()
+
     if current_state is None:
         return
 
     await state.clear()
-    await message.answer("Запис скасовано", reply_markup=main_keyboard())
+
+    await message.answer(
+        "❌ Запис скасовано.\n\n"
+        "🏠 Ви повернулися до головного меню.",
+        reply_markup=main_keyboard()
+    )
 
 
-@booking_router.message(F.text == "Записатись на прийом")
+@booking_router.message(F.text.in_(["💅 Записатись на прийом", "Записатись на прийом"]))
 async def start_registration(message: Message, state: FSMContext):
     await state.set_state(Booking.waiting_for_service)
+
     await message.answer(
-        "Оберіть яку послугу бажаєте:", reply_markup=servce_keyboard()
+        "💅 <b>Запис на прийом</b>\n\n"
+        "✨ Оберіть послугу, яку бажаєте отримати:",
+        reply_markup=servce_keyboard(),
+        parse_mode="HTML"
     )
 
 
 @booking_router.message(Booking.waiting_for_service)
 async def waiting_service(message: Message, state: FSMContext):
-    await state.update_data(service=message.text)
+    service = message.text
+
+    await state.update_data(service=service)
     await state.set_state(Booking.waiting_for_date)
+
     calendar_keyboard = await SimpleCalendar().start_calendar()
+
     await message.answer(
-        "Оберіть дату прийому", reply_markup=calendar_keyboard
+        "📅 <b>Оберіть дату прийому</b>\n\n"
+        "Будь ласка, виберіть зручний для вас день:",
+        reply_markup=calendar_keyboard,
+        parse_mode="HTML"
     )
 
 
 @booking_router.callback_query(
-    SimpleCalendarCallback.filter(), StateFilter(Booking.waiting_for_date)
+    SimpleCalendarCallback.filter(),
+    StateFilter(Booking.waiting_for_date)
 )
 async def process_date(
     callback: CallbackQuery,
@@ -87,37 +111,44 @@ async def process_date(
 
         busy_hours = get_busy_hours(date_str)
 
-        # Переходимо у стан очікування ЧАСУ
         await state.set_state(Booking.waiting_for_time)
 
         await callback.message.answer(
-            f"Ви обрали дату: {date_str}\nОберіть вільний час:",
+            f"📅 Ви обрали дату: <b>{date_str}</b>\n\n"
+            "🕒 Тепер оберіть вільний час:",
             reply_markup=time_keyboard(busy_hours=busy_hours),
+            parse_mode="HTML"
         )
 
 
 @booking_router.message(Booking.waiting_for_time)
 async def waiting_time(message: Message, state: FSMContext):
-    # Зберігаємо обраний ЧАС
-    await state.update_data(time=message.text)
-    
-    # Переходимо у стан очікування НОМЕРУ
+    time_str = message.text.replace("🕒 ", "").strip()
+
+    await state.update_data(time=time_str)
     await state.set_state(Booking.waiting_for_number)
+
     await message.answer(
-        "Задля того щоб майстер зв'язався з вами для перевірки бронювання, надішліть свій номер",
+        "📱 <b>Залишився останній крок!</b>\n\n"
+        "Надішліть свій номер телефону, щоб майстер міг "
+        "зв'язатися з вами та підтвердити бронювання.",
         reply_markup=phone_keyboard(),
+        parse_mode="HTML"
     )
 
 
 @booking_router.message(Booking.waiting_for_number)
 async def waiting_number(
-    message: Message, state: FSMContext, scheduler: AsyncIOScheduler
+    message: Message,
+    state: FSMContext,
+    scheduler: AsyncIOScheduler
 ):
-    # Зберігаємо НОМЕР ТЕЛЕФОНУ (з контакту або тексту)
     phone_number = message.contact.phone_number if message.contact else message.text
+
     await state.update_data(phone=phone_number)
 
     user_data = await state.get_data()
+
     service = user_data.get("service")
     date_str = user_data.get("date")
     time_str = user_data.get("time")
@@ -129,20 +160,28 @@ async def waiting_number(
         start_datetime = datetime.strptime(
             f"{date_str} {time_str}", "%Y-%m-%d %H:%M"
         ).replace(tzinfo=tz)
+
     except (ValueError, TypeError):
         busy_hours = get_busy_hours(date_str) if date_str else []
+
         await message.answer(
-            "❌ Некоректний формат часу або час введено неправильно.\nБудь ласка, оберіть час із кнопок нижче:",
-            reply_markup=time_keyboard(busy_hours=busy_hours),
+            "❌ Некоректний формат дати або часу.\n\n"
+            "🕒 Будь ласка, оберіть час із кнопок нижче:",
+            reply_markup=time_keyboard(busy_hours=busy_hours)
         )
-        # Повертаємо стан вибору часу, якщо була помилка
+
         await state.set_state(Booking.waiting_for_time)
         return
 
-    await message.answer("⏳ Записуємо вас у календар...")
+    await message.answer(
+        "⏳ <b>Обробляємо ваше бронювання...</b>\n"
+        "📅 Перевіряємо та додаємо запис у календар.",
+        parse_mode="HTML"
+    )
 
     try:
         client_name = message.from_user.full_name
+
         username = (
             f"@{message.from_user.username}"
             if message.from_user.username
@@ -151,16 +190,20 @@ async def waiting_number(
 
         # 1. Створюємо подію у Google Календарі
         calendar_id_to_use = CALENDAR_ID or os.getenv("CALENDAR_ID")
-        
+
         event_id = create_event(
             calendar_id=calendar_id_to_use,
             summary=f"{service}: {client_name}",
-            description=f"Клієнт: {client_name}\nTelegram: {username}\nНомер телефону: {phone}",
+            description=(
+                f"Клієнт: {client_name}\n"
+                f"Telegram: {username}\n"
+                f"Номер телефону: {phone}"
+            ),
             start_time=start_datetime,
             duration_minutes=60,
         )
 
-        # 2. Зберігаємо у базу даних (без параметра name)
+        # 2. Зберігаємо запис у базу даних
         await add_booking(
             user_id=message.from_user.id,
             name=client_name,
@@ -171,7 +214,7 @@ async def waiting_number(
             event_id=event_id,
         )
 
-        # 3. Плануємо нагадування у календарі
+        # 3. Плануємо нагадування
         reminder_datetime = start_datetime - timedelta(days=1)
         now = datetime.now(tz=tz)
 
@@ -190,42 +233,56 @@ async def waiting_number(
                 id=f"reminder_{message.from_user.id}",
                 replace_existing=True,
             )
+
             print(f"Нагадування успішно заплановано на: {reminder_datetime}")
 
+        # Повідомлення клієнту
         text_for_user = (
-            "🎉 **Заявку успішно оформлено!**\n\n"
-            f"📌 Послуга: {service}\n"
-            f"📅 Дата: {date_str}\n"
-            f"⏰ Час: {time_str}\n\n"
-            "Чекаємо на вас! (Нагадування надійде за день до прийому)"
-        )
-        await message.answer(
-            text_for_user, parse_mode="Markdown", reply_markup=main_keyboard()
+            "🎉 <b>ЗАЯВКУ УСПІШНО ОФОРМЛЕНО!</b>\n\n"
+            f"💅 Послуга: <b>{service}</b>\n"
+            f"📅 Дата: <b>{date_str}</b>\n"
+            f"🕒 Час: <b>{time_str}</b>\n\n"
+            "💖 Дякуємо за довіру!\n"
+            "🔔 Нагадування надійде за день до прийому."
         )
 
+        await message.answer(
+            text_for_user,
+            parse_mode="HTML",
+            reply_markup=main_keyboard()
+        )
+
+        # Повідомлення адміністратору
         text_for_admin = (
-            "🔔 **НОВИЙ ЗАПИС У КАЛЕНДАРІ!**\n\n"
-            f"👤 **Клієнт:** {client_name} ({username})\n"
-            f"🆔 **Номер телефону:** `{phone}`\n"
-            f"💅 **Послуга:** {service}\n"
-            f"📅 **Дата:** {date_str}\n"
-            f"⏰ **Час:** {time_str}\n"
+            "🔔 <b>НОВИЙ ЗАПИС У КАЛЕНДАРІ!</b>\n\n"
+            f"👤 <b>Клієнт:</b> {client_name} ({username})\n"
+            f"🆔 <b>Telegram ID:</b> <code>{message.from_user.id}</code>\n"
+            f"📞 <b>Телефон:</b> <code>{phone}</code>\n"
+            f"💅 <b>Послуга:</b> {service}\n"
+            f"📅 <b>Дата:</b> {date_str}\n"
+            f"🕒 <b>Час:</b> {time_str}\n"
         )
 
         admin_id_to_use = ADMIN_ID or os.getenv("ADMIN_ID")
+
         if admin_id_to_use:
             await message.bot.send_message(
                 chat_id=int(admin_id_to_use),
                 text=text_for_admin,
-                parse_mode="Markdown",
+                parse_mode="HTML",
             )
 
     except Exception as e:
         print(f"Помилка створення події: {e}")
-        return 
-        #await message.answer(
-            #"Виникла помилка під час запису в календар.",
-           # reply_markup=main_keyboard(),
-        #)
+
+        await message.answer(
+            "❌ <b>Не вдалося оформити запис.</b>\n\n"
+            "Будь ласка, спробуйте ще раз або зв'яжіться з майстром.",
+            parse_mode="HTML",
+            reply_markup=main_keyboard()
+        )
+
+        await state.clear()
+        return
 
     await state.clear()

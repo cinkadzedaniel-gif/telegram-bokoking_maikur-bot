@@ -2,15 +2,17 @@ from aiogram.types import CallbackQuery, InlineKeyboardMarkup, InlineKeyboardBut
 
 
 
+
 def main_keyboard():
     return ReplyKeyboardMarkup(
-    keyboard = [
-        [KeyboardButton(text="Записатись на прийом")],
-        [KeyboardButton(text="Мої записи / Скасувати")],
-        [KeyboardButton(text= "Про нас")]
-    ],
-    resize_keyboard=True
-)
+        keyboard=[
+            [KeyboardButton(text="💅 Записатись на прийом")],
+            [KeyboardButton(text="📋 Мої записи / Скасувати")],
+            [KeyboardButton(text="ℹ️ Про нас")]
+        ],
+        resize_keyboard=True
+    )
+
 
 def cancel_booking_inline_keyboard():
     return InlineKeyboardMarkup(
@@ -19,17 +21,19 @@ def cancel_booking_inline_keyboard():
         ]
     )
 
+
 def servce_keyboard():
     return ReplyKeyboardMarkup(
         keyboard=[
-            [KeyboardButton(text= "Манікюр з покриттям")],
-            [KeyboardButton(text= "Педикюр")],
-            [KeyboardButton(text= "Зняття")],
-            [KeyboardButton(text= "Скасувати")]
-        ], 
+            [KeyboardButton(text="💅 Манікюр з покриттям")],
+            [KeyboardButton(text="🦶 Педикюр")],
+            [KeyboardButton(text="✨ Зняття")],
+            [KeyboardButton(text="❌ Скасувати")]
+        ],
         resize_keyboard=True,
         one_time_keyboard=True
     )
+
 def сancel_keyboard():
     return ReplyKeyboardMarkup(
         keyboard=[
